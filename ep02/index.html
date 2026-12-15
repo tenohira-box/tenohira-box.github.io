@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>再現シミュレーター｜青90人 vs 折れない赤10人【てのひら実験箱】</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131b31;
+    --panel-2: #1b2542;
+    --border: rgba(148, 163, 184, 0.24);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #38bdf8;
+    --yellow: #facc15;
+    --red: #f87171;
+    --gold: #fde047;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #1c2648 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 14px 60px; }
+  header {
+    background: rgba(19, 27, 49, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    color: var(--gold); background: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.40);
+    border-radius: 999px; padding: 3px 11px; margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 8px; font-size: clamp(19px, 3.6vw, 26px); line-height: 1.35; }
+  .lead { margin: 0; color: var(--muted); font-size: 14px; }
+  .rules {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px; margin-top: 14px;
+  }
+  .rule {
+    background: rgba(27, 37, 66, 0.72); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px; font-size: 13px;
+  }
+  .rule strong { display: block; color: #fff; margin-bottom: 2px; }
+  .rule span { color: var(--muted); }
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+  .tab-btn {
+    flex: 0 0 auto; border: 1px solid var(--border); background: var(--panel);
+    color: var(--muted); padding: 10px 14px; border-radius: 12px;
+    font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .tab-btn.active { background: rgba(56, 189, 248, 0.18); color: #fff; border-color: var(--blue); }
+  .panel {
+    background: rgba(19, 27, 49, 0.90); border: 1px solid var(--border);
+    border-radius: 18px; padding: 18px; display: none;
+  }
+  .panel.active { display: block; }
+  .ctrl-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px; margin-bottom: 14px;
+  }
+  .ctrl {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .ctrl label span { color: var(--gold); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button.action {
+    border: 1px solid var(--border); background: #243252; color: #fff;
+    border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  button.action:hover { background: #31446e; }
+  button.primary { background: #0284c7; border-color: #38bdf8; }
+  button.primary:hover { background: #0369a1; }
+  button.accent { background: #d97706; border-color: #fbbf24; }
+  button.accent:hover { background: #b45309; }
+  .bar-wrap {
+    height: 22px; border-radius: 11px; overflow: hidden; display: flex;
+    background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+    position: relative; margin: 8px 0;
+  }
+  .bar-b { background: var(--blue); transition: width 0.08s; }
+  .bar-y { background: var(--yellow); transition: width 0.08s; }
+  .bar-r { background: var(--red); transition: width 0.08s; }
+  .line-70 {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: repeating-linear-gradient(to bottom, #fef08a 0 4px, transparent 4px 7px);
+    pointer-events: none;
+  }
+  .stats-line {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    font-size: 14px; font-weight: 700; margin-bottom: 10px; font-variant-numeric: tabular-nums;
+  }
+  .board {
+    display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
+    background: rgba(11, 16, 32, 0.7); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px; max-width: 520px; margin: 0 auto 14px;
+  }
+  .cell {
+    aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 900; position: relative; user-select: none;
+    transition: transform 0.12s, background 0.12s;
+  }
+  .cell.c0 { background: #0284c7; color: #e0f2fe; border: 2px solid #7dd3fc; }
+  .cell.c1 { background: #ca8a04; color: #fefce8; border: 2px solid #fde047; }
+  .cell.c2 { background: #dc2626; color: #fee2e2; border: 2px solid #fca5a5; }
+  .cell.locked { box-shadow: 0 0 0 2px #fde047; }
+  .cell.hero { box-shadow: 0 0 0 3px #ffffff, 0 0 12px #fde047; }
+  .cell .lock-ico { position: absolute; right: -3px; bottom: -3px; font-size: 10px; }
+  .twin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .twin-box {
+    background: rgba(11, 16, 32, 0.55); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px;
+  }
+  .twin-box h3 { margin: 0 0 6px; font-size: 15px; }
+  .result-box {
+    background: rgba(27, 37, 66, 0.78); border: 1px solid rgba(250, 204, 21, 0.35);
+    border-radius: 14px; padding: 12px 14px; margin-top: 12px; font-size: 14px;
+  }
+  .result-box strong { color: var(--gold); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">てのひら実験箱｜再現シミュレーター</span>
+    <h1>青90人 vs 折れない赤10人──街のルールはどう動く？</h1>
+    <p class="lead">動画で使ったのと全く同じ計算ルール（標準 Naming Game 2意見版 ＋ 第5幕 記憶5回多数決）を、ブラウザの中で1回再生・1,000回検算できます。</p>
+    <div class="rules">
+      <div class="rule"><strong>① 頭上の丸札（今／迷／新）</strong><span>違う意見を聞くとまず黄色「迷」になり、次に聞いた相手の色へ決まります。</span></div>
+      <div class="rule"><strong>② 鍵つき🔒の頑固な人</strong><span>誰に何を言われても、絶対に意見を変えません（声の大きさや立場は全員同じ）。</span></div>
+      <div class="rule"><strong>③ 1日100回の話し合い</strong><span>毎日ランダムに出会った2人が話し合い、200日間（第3幕は300日間）くり返します。</span></div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="t1">第1・2幕：10%の臨界点</button>
+    <button class="tab-btn" data-tab="t2">第3幕：固まる vs 散らばる</button>
+    <button class="tab-btn" data-tab="t3">第4幕：多数派の反撃＆15%分断</button>
+    <button class="tab-btn" data-tab="t4">第5幕：記憶5回の粘り強い住民</button>
+  </div>
+
+  <!-- タブ1：第1・2幕 -->
+  <section class="panel active" id="t1">
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>頑固な赤（鍵つき🔒）<span id="t1_kR_val">10人</span></label>
+        <input id="t1_kR" type="range" min="0" max="25" value="10" />
+      </div>
+      <div class="ctrl">
+        <label>実験日数<span id="t1_days_val">200日</span></label>
+        <input id="t1_days" type="range" min="50" max="400" step="10" value="200" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action primary" id="t1_play">▶ 1回アニメーション再生</button>
+      <button class="action" id="t1_preset5">第1幕：頑固5人</button>
+      <button class="action" id="t1_preset10">第2幕：頑固10人</button>
+      <button class="action accent" id="t1_batch">⚡ 1,000回一括検算</button>
+    </div>
+    <div class="stats-line" id="t1_stats">0 / 200日目 ｜ 青 90 ／ 迷 0 ／ 赤 10（白枠＝主人公の普通の青1人）</div>
+    <div class="bar-wrap"><div class="bar-b" id="t1_b" style="width:90%"></div><div class="bar-y" id="t1_y" style="width:0%"></div><div class="bar-r" id="t1_r" style="width:10%"></div></div>
+    <div class="board" id="t1_board"></div>
+    <div class="result-box" id="t1_res">「1,000回一括検算」を押すと、動画の数値（5人: 0% / 8人: 32% / 9人: 78% / 10人: 約99%・平均71日）をその場で再計算できます。</div>
+  </section>
+
+  <!-- タブ2：第3幕 -->
+  <section class="panel" id="t2">
+    <p class="lead" style="margin-bottom:12px;">10×10のマス目で「すぐ隣の8人」とだけ300日間話します（端どうしがつながる構造）。左下角の白枠が端っこの主人公です。</p>
+    <div class="btn-row">
+      <button class="action primary" id="t2_play">▶ 左右同時に300日対決</button>
+      <button class="action accent" id="t2_batch">⚡ 左右それぞれ1,000回検算</button>
+    </div>
+    <div class="twin-grid">
+      <div class="twin-box">
+        <h3 style="color:#fca5a5;">左：真ん中に固まる 10人</h3>
+        <div class="stats-line" id="t2_sL">0 / 300日目 ｜ 青 90 ／ 迷 0 ／ 赤 10</div>
+        <div class="board" id="t2_bL"></div>
+      </div>
+      <div class="twin-box">
+        <h3 style="color:#7dd3fc;">右：バラバラに散らばる 10人</h3>
+        <div class="stats-line" id="t2_sR">0 / 300日目 ｜ 青 90 ／ 迷 0 ／ 赤 10</div>
+        <div class="board" id="t2_bR"></div>
+      </div>
+    </div>
+    <div class="result-box" id="t2_res">「左右それぞれ1,000回検算」で、左（約45%・平均180日）vs 右（100%・平均56日）の差を確認できます。</div>
+  </section>
+
+  <!-- タブ3：第4幕 -->
+  <section class="panel" id="t3">
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>頑固な青（🔒今のまま）<span id="t3_kB_val">15人</span></label>
+        <input id="t3_kB" type="range" min="0" max="30" value="15" />
+      </div>
+      <div class="ctrl">
+        <label>頑固な赤（🔒新しく）<span id="t3_kR_val">15人</span></label>
+        <input id="t3_kR" type="range" min="0" max="30" value="15" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action primary" id="t3_play">▶ 200日対決を再生</button>
+      <button class="action" data-p4="3,10">青3 vs 赤10</button>
+      <button class="action" data-p4="7,10">青7 vs 赤10</button>
+      <button class="action" data-p4="10,10">青10 vs 赤10</button>
+      <button class="action" data-p4="15,15">青15 vs 赤15（分断）</button>
+      <button class="action accent" id="t3_batch">⚡ 1,000回勝敗検算</button>
+    </div>
+    <div class="stats-line" id="t3_stats">0 / 200日目 ｜ 青 85 ／ 迷 0 ／ 赤 15（200日後に70人以上で勝ち）</div>
+    <div class="bar-wrap">
+      <div class="bar-b" id="t3_b" style="width:85%"></div>
+      <div class="bar-y" id="t3_y" style="width:0%"></div>
+      <div class="bar-r" id="t3_r" style="width:15%"></div>
+      <div class="line-70" style="left:30%" title="赤70人ライン"></div>
+      <div class="line-70" style="left:70%" title="青70人ライン"></div>
+    </div>
+    <div class="board" id="t3_board"></div>
+    <div class="result-box" id="t3_res">200日後に70人以上を集めた側の勝ち、どちらも届かなければ引き分け（分断）として1,000回集計します。</div>
+  </section>
+
+  <!-- タブ4：第5幕 -->
+  <section class="panel" id="t4">
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>頑固な赤（🔒）<span id="t4_kR_val">15人</span></label>
+        <input id="t4_kR" type="range" min="0" max="35" value="15" />
+      </div>
+      <div class="ctrl">
+        <label>記憶する回数（多数決）<span id="t4_mem_val">5回</span></label>
+        <input id="t4_mem" type="range" min="3" max="9" step="2" value="5" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action primary" id="t4_play">▶ 200日実験を再生</button>
+      <button class="action" data-p5="10">頑固10人（0%）</button>
+      <button class="action" data-p5="15">頑固15人（約24%）</button>
+      <button class="action" data-p5="18">頑固18人（約100%）</button>
+      <button class="action" data-p5="20">頑固20人（100%）</button>
+      <button class="action accent" id="t4_batch">⚡ 1,000回一括検算</button>
+    </div>
+    <div class="stats-line" id="t4_stats">0 / 200日目 ｜ 青 85 ／ 赤 15（直近5回の多数決で判定）</div>
+    <div class="bar-wrap"><div class="bar-b" id="t4_b" style="width:85%"></div><div class="bar-r" id="t4_r" style="width:15%"></div></div>
+    <div class="board" id="t4_board"></div>
+    <div class="result-box" id="t4_res">直近の記憶回数を増やすほど境目は上がりますが、ある人数を超えた瞬間に一気に崩れる構造は同じです。</div>
+  </section>
+
+  <p class="note">※本シミュレーターは、少数派の意見が全体に広がる構造をわかりやすく確かめるための単純化モデルです。現実の人間関係にある立場・説得力・感情・利害関係などは省いています。<br>※毎回ランダムな出会いで1,000回試行するため、実行するたびに結果が±数％ほど前後します（動画内の数値は撮影時の1,000回実測値です）。第3幕の「右：散らばる」は、アニメーション表示は固定の均等配置、1,000回検算は毎回ランダム配置で集計しています。</p>
+  <footer>てのひら実験箱（@tenohira_box）｜第2話 再現シミュレーター</footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const N = 100;
+  const CLUSTER_POS = [34, 35, 43, 44, 45, 46, 54, 55, 56, 65];
+  const SPREAD_POS = [12, 17, 24, 38, 41, 56, 63, 78, 82, 86];
+  const HERO_IDX = 54;
+  const GRID_HERO = 90;
+
+  // タブ切替
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    };
+  });
+
+  // 10x10 ボード生成
+  function buildBoard(el, heroIndex) {
+    el.innerHTML = '';
+    const cells = [];
+    for (let i = 0; i < N; i++) {
+      const d = document.createElement('div');
+      d.className = 'cell c0' + (i === heroIndex ? ' hero' : '');
+      d.innerHTML = '<span>今</span><span class="lock-ico"></span>';
+      el.appendChild(d);
+      cells.push(d);
+    }
+    return cells;
+  }
+
+  function renderBoard(cells, st, fix) {
+    const lbl = ['今', '迷', '新'];
+    for (let i = 0; i < N; i++) {
+      const c = cells[i];
+      const s = st[i];
+      const isHero = c.classList.contains('hero');
+      c.className = `cell c${s}` + (fix[i] ? ' locked' : '') + (isHero ? ' hero' : '');
+      c.firstChild.textContent = lbl[s];
+      c.lastChild.textContent = fix[i] ? '🔒' : '';
+    }
+  }
+
+  function countStates(st) {
+    let b = 0, y = 0, r = 0;
+    for (let i = 0; i < st.length; i++) {
+      if (st[i] === 0) b++; else if (st[i] === 1) y++; else r++;
+    }
+    return { b, y, r };
+  }
+
+  // Moore 8近傍（トーラス）
+  const NBRS = Array.from({ length: N }, (_, idx) => {
+    const r = (idx / 10) | 0, c = idx % 10, l = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (!dr && !dc) continue;
+      l.push(((r + dr + 10) % 10) * 10 + ((c + dc + 10) % 10));
+    }
+    return l;
+  });
+
+  function stepNG(st, fix, perDay = 100, useGrid = false) {
+    for (let k = 0; k < perDay; k++) {
+      const a = (Math.random() * N) | 0;
+      let b;
+      if (useGrid) {
+        const nb = NBRS[a]; b = nb[(Math.random() * nb.length) | 0];
+      } else {
+        b = (Math.random() * (N - 1)) | 0; if (b >= a) b++;
+      }
+      const sa = st[a], sb = st[b];
+      const msg = sa === 0 ? 0 : (sa === 2 ? 2 : (Math.random() < 0.5 ? 0 : 2));
+      if (sb === msg || sb === 1) {
+        if (!fix[a]) st[a] = msg;
+        if (!fix[b]) st[b] = msg;
+      } else {
+        if (!fix[b]) st[b] = 1;
+      }
+    }
+  }
+
+  // === タブ1 ===
+  const b1 = buildBoard(document.getElementById('t1_board'), HERO_IDX);
+  let timer1 = null;
+  function initT1() {
+    if (timer1) { clearInterval(timer1); timer1 = null; }
+    const kR = Number(document.getElementById('t1_kR').value);
+    const days = Number(document.getElementById('t1_days').value);
+    document.getElementById('t1_kR_val').textContent = `${kR}人`;
+    document.getElementById('t1_days_val').textContent = `${days}日`;
+    const st = new Uint8Array(N), fix = new Uint8Array(N);
+    for (let i = 0; i < kR; i++) { st[i] = 2; fix[i] = 2; }
+    renderBoard(b1, st, fix);
+    updateBar('t1', 0, days, countStates(st));
+    return { st, fix, kR, days };
+  }
+  function updateBar(prefix, day, maxD, c) {
+    document.getElementById(`${prefix}_b`).style.width = c.b + '%';
+    const yEl = document.getElementById(`${prefix}_y`);
+    if (yEl) yEl.style.width = c.y + '%';
+    document.getElementById(`${prefix}_r`).style.width = c.r + '%';
+    const txt = prefix === 't4'
+      ? `${day} / ${maxD}日目 ｜ 青 ${c.b} ／ 赤 ${c.r}`
+      : `${day} / ${maxD}日目 ｜ 青 ${c.b} ／ 迷 ${c.y} ／ 赤 ${c.r}`;
+    document.getElementById(`${prefix}_stats`).textContent = txt;
+  }
+  document.getElementById('t1_kR').oninput = initT1;
+  document.getElementById('t1_days').oninput = initT1;
+  document.getElementById('t1_preset5').onclick = () => { document.getElementById('t1_kR').value = 5; document.getElementById('t1_days').value = 200; initT1(); };
+  document.getElementById('t1_preset10').onclick = () => { document.getElementById('t1_kR').value = 10; document.getElementById('t1_days').value = 200; initT1(); };
+  document.getElementById('t1_play').onclick = () => {
+    if (timer1) clearInterval(timer1);
+    const { st, fix, days } = initT1();
+    let d = 0;
+    timer1 = setInterval(() => {
+      for (let j = 0; j < 2 && d < days; j++) {
+        d++; stepNG(st, fix, 100, false);
+        const c = countStates(st);
+        if (c.r === N) { renderBoard(b1, st, fix); updateBar('t1', d, days, c); clearInterval(timer1); return; }
+      }
+      renderBoard(b1, st, fix);
+      updateBar('t1', d, days, countStates(st));
+      if (d >= days) clearInterval(timer1);
+    }, 35);
+  };
+  document.getElementById('t1_batch').onclick = () => {
+    const kR = Number(document.getElementById('t1_kR').value);
+    const days = Number(document.getElementById('t1_days').value);
+    let allR = 0, sumD = 0, sumEndR = 0;
+    for (let tr = 0; tr < 1000; tr++) {
+      const st = new Uint8Array(N), fix = new Uint8Array(N);
+      for (let i = 0; i < kR; i++) { st[i] = 2; fix[i] = 2; }
+      let conv = -1;
+      for (let d = 1; d <= days; d++) {
+        stepNG(st, fix, 100, false);
+        let ok = true; for (let i = 0; i < N; i++) if (st[i] !== 2) { ok = false; break; }
+        if (ok) { conv = d; break; }
+      }
+      let r = 0; for (let i = 0; i < N; i++) if (st[i] === 2) r++;
+      sumEndR += r;
+      if (conv !== -1) { allR++; sumD += conv; }
+    }
+    document.getElementById('t1_res').innerHTML =
+      `【1,000回実測】頑固な赤 <strong>${kR}人</strong>（${days}日間）→ 全員逆転：<strong>${(allR/10).toFixed(1)}%</strong>（${allR}/1,000回）｜ 逆転時の平均日数：<strong>${allR ? (sumD/allR).toFixed(1) + '日' : '—'}</strong> ｜ 最終赤平均：<strong>${(sumEndR/1000).toFixed(1)}人</strong>`;
+  };
+  initT1();
+
+  // === タブ2：第3幕 ===
+  const b2L = buildBoard(document.getElementById('t2_bL'), GRID_HERO);
+  const b2R = buildBoard(document.getElementById('t2_bR'), GRID_HERO);
+  let timer2 = null;
+  function initT2() {
+    if (timer2) { clearInterval(timer2); timer2 = null; }
+    const stL = new Uint8Array(N), fixL = new Uint8Array(N);
+    const stR = new Uint8Array(N), fixR = new Uint8Array(N);
+    CLUSTER_POS.forEach((p) => { stL[p] = 2; fixL[p] = 2; });
+    SPREAD_POS.forEach((p) => { stR[p] = 2; fixR[p] = 2; });
+    renderBoard(b2L, stL, fixL); renderBoard(b2R, stR, fixR);
+    document.getElementById('t2_sL').textContent = '0 / 300日目 ｜ 青 90 ／ 迷 0 ／ 赤 10';
+    document.getElementById('t2_sR').textContent = '0 / 300日目 ｜ 青 90 ／ 迷 0 ／ 赤 10';
+    return { stL, fixL, stR, fixR };
+  }
+  document.getElementById('t2_play').onclick = () => {
+    if (timer2) clearInterval(timer2);
+    const { stL, fixL, stR, fixR } = initT2();
+    let d = 0, doneL = -1, doneR = -1;
+    timer2 = setInterval(() => {
+      for (let j = 0; j < 3 && d < 300; j++) {
+        d++;
+        if (doneL === -1) { stepNG(stL, fixL, 100, true); if (countStates(stL).r === N) doneL = d; }
+        if (doneR === -1) { stepNG(stR, fixR, 100, true); if (countStates(stR).r === N) doneR = d; }
+      }
+      renderBoard(b2L, stL, fixL); renderBoard(b2R, stR, fixR);
+      const cL = countStates(stL), cR = countStates(stR);
+      document.getElementById('t2_sL').textContent = `${doneL !== -1 ? doneL + '日で達成！' : d + ' / 300日目'} ｜ 青 ${cL.b} ／ 迷 ${cL.y} ／ 赤 ${cL.r}`;
+      document.getElementById('t2_sR').textContent = `${doneR !== -1 ? doneR + '日で達成！' : d + ' / 300日目'} ｜ 青 ${cR.b} ／ 迷 ${cR.y} ／ 赤 ${cR.r}`;
+      if (d >= 300 || (doneL !== -1 && doneR !== -1)) clearInterval(timer2);
+    }, 35);
+  };
+  document.getElementById('t2_batch').onclick = () => {
+    const runSide = (clustered) => {
+      let allR = 0, sumD = 0;
+      for (let tr = 0; tr < 1000; tr++) {
+        const st = new Uint8Array(N), fix = new Uint8Array(N);
+        let reds = CLUSTER_POS;
+        if (!clustered) {
+          const arr = Array.from({ length: N }, (_, i) => i);
+          for (let i = 0; i < 10; i++) { const j = i + ((Math.random() * (N - i)) | 0); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+          reds = arr.slice(0, 10);
+        }
+        reds.forEach((p) => { st[p] = 2; fix[p] = 2; });
+        for (let d = 1; d <= 300; d++) {
+          stepNG(st, fix, 100, true);
+          let ok = true; for (let i = 0; i < N; i++) if (st[i] !== 2) { ok = false; break; }
+          if (ok) { allR++; sumD += d; break; }
+        }
+      }
+      return { pct: (allR / 10).toFixed(1), avg: allR ? (sumD / allR).toFixed(1) : '—' };
+    };
+    const L = runSide(true), R = runSide(false);
+    document.getElementById('t2_res').innerHTML =
+      `【各1,000回実測（300日）】左（固まる）：逆転 <strong>${L.pct}%</strong>・平均 <strong>${L.avg}日</strong> ／ 右（散らばる）：逆転 <strong>${R.pct}%</strong>・平均 <strong>${R.avg}日</strong>`;
+  };
+  initT2();
+
+  // === タブ3：第4幕 ===
+  const b3 = buildBoard(document.getElementById('t3_board'), HERO_IDX);
+  let timer3 = null;
+  function initT3() {
+    if (timer3) { clearInterval(timer3); timer3 = null; }
+    const kB = Number(document.getElementById('t3_kB').value);
+    const kR = Number(document.getElementById('t3_kR').value);
+    document.getElementById('t3_kB_val').textContent = `${kB}人`;
+    document.getElementById('t3_kR_val').textContent = `${kR}人`;
+    const st = new Uint8Array(N), fix = new Uint8Array(N);
+    for (let i = 0; i < kR; i++) { st[i] = 2; fix[i] = 2; }
+    for (let i = kR; i < Math.min(N, kR + kB); i++) { st[i] = 0; fix[i] = 1; }
+    renderBoard(b3, st, fix);
+    updateBar('t3', 0, 200, countStates(st));
+    return { st, fix, kB, kR };
+  }
+  document.getElementById('t3_kB').oninput = initT3;
+  document.getElementById('t3_kR').oninput = initT3;
+  document.querySelectorAll('[data-p4]').forEach((btn) => {
+    btn.onclick = () => {
+      const [kb, kr] = btn.dataset.p4.split(',').map(Number);
+      document.getElementById('t3_kB').value = kb;
+      document.getElementById('t3_kR').value = kr;
+      initT3();
+    };
+  });
+  document.getElementById('t3_play').onclick = () => {
+    if (timer3) clearInterval(timer3);
+    const { st, fix } = initT3();
+    let d = 0;
+    timer3 = setInterval(() => {
+      for (let j = 0; j < 2 && d < 200; j++) { d++; stepNG(st, fix, 100, false); }
+      renderBoard(b3, st, fix);
+      updateBar('t3', d, 200, countStates(st));
+      if (d >= 200) clearInterval(timer3);
+    }, 35);
+  };
+  document.getElementById('t3_batch').onclick = () => {
+    const kB = Number(document.getElementById('t3_kB').value);
+    const kR = Number(document.getElementById('t3_kR').value);
+    let wR = 0, wB = 0, dr = 0;
+    for (let tr = 0; tr < 1000; tr++) {
+      const st = new Uint8Array(N), fix = new Uint8Array(N);
+      for (let i = 0; i < kR; i++) { st[i] = 2; fix[i] = 2; }
+      for (let i = kR; i < Math.min(N, kR + kB); i++) { st[i] = 0; fix[i] = 1; }
+      for (let d = 1; d <= 200; d++) stepNG(st, fix, 100, false);
+      const c = countStates(st);
+      if (c.r >= 70) wR++; else if (c.b >= 70) wB++; else dr++;
+    }
+    document.getElementById('t3_res').innerHTML =
+      `【1,000回実測】頑固 青<strong>${kB}人</strong> vs 赤<strong>${kR}人</strong>（200日後・70人以上で勝ち）→ 青勝ち <strong>${(wB/10).toFixed(1)}%</strong> ／ 赤勝ち <strong>${(wR/10).toFixed(1)}%</strong> ／ 引き分け（分断）<strong>${(dr/10).toFixed(1)}%</strong>`;
+  };
+  initT3();
+
+  // === タブ4：第5幕 ===
+  const b4 = buildBoard(document.getElementById('t4_board'), HERO_IDX);
+  let timer4 = null;
+  function initT4() {
+    if (timer4) { clearInterval(timer4); timer4 = null; }
+    const kR = Number(document.getElementById('t4_kR').value);
+    const M = Number(document.getElementById('t4_mem').value);
+    document.getElementById('t4_kR_val').textContent = `${kR}人`;
+    document.getElementById('t4_mem_val').textContent = `${M}回`;
+    const st = new Uint8Array(N), fix = new Uint8Array(N);
+    const mem = Array.from({ length: N }, (_, i) => new Uint8Array(M).fill(i < kR ? 1 : 0));
+    const ptr = new Uint8Array(N);
+    for (let i = 0; i < kR; i++) { st[i] = 2; fix[i] = 2; }
+    renderBoard(b4, st, fix);
+    updateBar('t4', 0, 200, countStates(st));
+    return { st, fix, mem, ptr, kR, M };
+  }
+  function stepMem(st, mem, ptr, kR, M) {
+    const need = Math.ceil(M / 2);
+    for (let k = 0; k < 100; k++) {
+      const a = (Math.random() * N) | 0;
+      let b = (Math.random() * (N - 1)) | 0; if (b >= a) b++;
+      if (b >= kR) {
+        mem[b][ptr[b]] = st[a] === 2 ? 1 : 0;
+        ptr[b] = (ptr[b] + 1) % M;
+        let sum = 0; for (let j = 0; j < M; j++) sum += mem[b][j];
+        st[b] = sum >= need ? 2 : 0;
+      }
+    }
+  }
+  document.getElementById('t4_kR').oninput = initT4;
+  document.getElementById('t4_mem').oninput = initT4;
+  document.querySelectorAll('[data-p5]').forEach((btn) => {
+    btn.onclick = () => {
+      document.getElementById('t4_kR').value = Number(btn.dataset.p5);
+      document.getElementById('t4_mem').value = 5;
+      initT4();
+    };
+  });
+  document.getElementById('t4_play').onclick = () => {
+    if (timer4) clearInterval(timer4);
+    const { st, fix, mem, ptr, kR, M } = initT4();
+    let d = 0;
+    timer4 = setInterval(() => {
+      for (let j = 0; j < 2 && d < 200; j++) {
+        d++; stepMem(st, mem, ptr, kR, M);
+        if (countStates(st).r === N) { renderBoard(b4, st, fix); updateBar('t4', d, 200, countStates(st)); clearInterval(timer4); return; }
+      }
+      renderBoard(b4, st, fix);
+      updateBar('t4', d, 200, countStates(st));
+      if (d >= 200) clearInterval(timer4);
+    }, 35);
+  };
+  document.getElementById('t4_batch').onclick = () => {
+    const kR = Number(document.getElementById('t4_kR').value);
+    const M = Number(document.getElementById('t4_mem').value);
+    let allR = 0, sumD = 0;
+    for (let tr = 0; tr < 1000; tr++) {
+      const st = new Uint8Array(N);
+      const mem = Array.from({ length: N }, (_, i) => new Uint8Array(M).fill(i < kR ? 1 : 0));
+      const ptr = new Uint8Array(N);
+      for (let i = 0; i < kR; i++) st[i] = 2;
+      for (let d = 1; d <= 200; d++) {
+        stepMem(st, mem, ptr, kR, M);
+        let ok = true; for (let i = 0; i < N; i++) if (st[i] !== 2) { ok = false; break; }
+        if (ok) { allR++; sumD += d; break; }
+      }
+    }
+    document.getElementById('t4_res').innerHTML =
+      `【1,000回実測】記憶<strong>${M}回</strong>多数決・頑固な赤<strong>${kR}人</strong>（200日）→ 全員逆転：<strong>${(allR/10).toFixed(1)}%</strong>（${allR}/1,000回）｜ 逆転時の平均日数：<strong>${allR ? (sumD/allR).toFixed(1) + '日' : '—'}</strong>`;
+  };
+  initT4();
+})();
+</script>
+</body>
+</html>
