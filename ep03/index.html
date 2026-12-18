@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>再現シミュレーター｜サクラ5人と1,000人の屋台行列【てのひら実験箱】</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131b31;
+    --panel-2: #1b2542;
+    --border: rgba(148, 163, 184, 0.24);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --blue: #38bdf8;
+    --green: #4ade80;
+    --purple: #c084fc;
+    --gold: #fde047;
+    --amber: #f59e0b;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 20% 0%, #1c2648 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 14px 60px; }
+  .back-link {
+    display: inline-block; margin-bottom: 10px; font-size: 13px; color: #7dd3fc; text-decoration: none;
+  }
+  .back-link:hover { text-decoration: underline; }
+  header {
+    background: rgba(19, 27, 49, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    color: var(--gold); background: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.40);
+    border-radius: 999px; padding: 3px 11px; margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 8px; font-size: clamp(19px, 3.6vw, 26px); line-height: 1.35; }
+  .lead { margin: 0; color: var(--muted); font-size: 14px; }
+  .rules {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 10px; margin-top: 14px;
+  }
+  .rule {
+    background: rgba(27, 37, 66, 0.72); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px; font-size: 13px;
+  }
+  .rule strong { display: block; color: #fff; margin-bottom: 2px; }
+  .rule span { color: var(--muted); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; margin-bottom: 14px; }
+  .tab-btn {
+    flex: 1 1 180px; border: 1px solid var(--border); background: var(--panel);
+    color: var(--muted); padding: 10px 12px; border-radius: 12px;
+    font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; text-align: center;
+  }
+  .tab-btn.active { background: rgba(56, 189, 248, 0.18); color: #fff; border-color: var(--blue); }
+  .panel {
+    background: rgba(19, 27, 49, 0.90); border: 1px solid var(--border);
+    border-radius: 18px; padding: 18px; display: none;
+  }
+  .panel.active { display: block; }
+  .preset-row {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+  }
+  .preset-btn {
+    border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(27, 37, 66, 0.9);
+    color: #e2e8f0; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700;
+    cursor: pointer; font-family: inherit; transition: border-color 0.15s, background 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--gold); background: rgba(250, 204, 21, 0.14); color: #fff; }
+  .ctrl-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 12px; margin-bottom: 14px;
+  }
+  .ctrl {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .ctrl label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .ctrl label span { color: var(--gold); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button.action {
+    border: 1px solid var(--border); background: #243252; color: #fff;
+    border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+  }
+  button.action:hover { background: #31446e; }
+  button.primary { background: #0284c7; border-color: #38bdf8; }
+  button.primary:hover { background: #0369a1; }
+  button.accent { background: #d97706; border-color: #fbbf24; }
+  button.accent:hover { background: #b45309; }
+  .status-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    font-size: 14px; font-weight: 700; margin-bottom: 10px; font-variant-numeric: tabular-nums;
+  }
+  .stalls-list {
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;
+  }
+  .stall-row {
+    background: rgba(11, 16, 32, 0.65); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+    display: grid; grid-template-columns: 165px 1fr 145px; gap: 10px; align-items: center;
+  }
+  .stall-row.best { border-color: rgba(250, 204, 21, 0.65); background: rgba(250, 204, 21, 0.07); }
+  .stall-row.shill { border-color: rgba(192, 132, 252, 0.65); background: rgba(192, 132, 252, 0.08); }
+  .stall-row.winner { box-shadow: 0 0 0 2px var(--gold); }
+  .stall-name { font-size: 13px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+  .stall-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .tag-best { color: var(--gold); }
+  .tag-shill { color: var(--purple); }
+  .bar-track {
+    height: 20px; background: rgba(255, 255, 255, 0.07); border-radius: 10px;
+    overflow: hidden; position: relative;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 10px; transition: width 0.08s linear;
+    background: linear-gradient(90deg, #0284c7, #38bdf8);
+  }
+  .stall-row.best .bar-fill { background: linear-gradient(90deg, #d97706, #fde047); }
+  .stall-row.shill .bar-fill { background: linear-gradient(90deg, #7e22ce, #c084fc); }
+  .stall-metrics {
+    text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .rank-pill {
+    display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2); color: #e2e8f0; margin-left: 4px;
+  }
+  .rank-pill.r1 { background: #f59e0b; color: #1e1b0a; font-weight: 900; }
+  .result-box {
+    background: rgba(27, 37, 66, 0.78); border: 1px solid rgba(250, 204, 21, 0.35);
+    border-radius: 14px; padding: 14px 16px; margin-top: 12px; font-size: 14px;
+  }
+  .result-box strong { color: var(--gold); }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+    gap: 10px; margin-top: 10px;
+  }
+  .kpi {
+    background: rgba(11, 16, 32, 0.65); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .kpi .k-label { font-size: 12px; color: var(--muted); }
+  .kpi .k-val { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .kpi .k-sub { font-size: 11px; color: var(--muted); }
+  .worlds-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 10px; margin-top: 10px;
+  }
+  .world-card {
+    background: rgba(11, 16, 32, 0.68); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px;
+  }
+  .world-card.best-won { border-color: rgba(250, 204, 21, 0.7); }
+  .world-card.shill-won { border-color: rgba(192, 132, 252, 0.7); }
+  .world-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 700; margin-bottom: 6px;
+  }
+  .mini-bars { display: flex; flex-direction: column; gap: 3px; }
+  .mini-row { display: grid; grid-template-columns: 36px 1fr 34px; gap: 6px; align-items: center; font-size: 11px; }
+  .mini-track { height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .mini-fill { height: 100%; background: #38bdf8; }
+  .mini-fill.best { background: #fde047; }
+  .mini-fill.shill { background: #c084fc; }
+  .twin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+  .twin-box {
+    background: rgba(11, 16, 32, 0.58); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px;
+  }
+  .twin-box h3 { margin: 0 0 8px; font-size: 15px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
+  footer a { color: #7dd3fc; text-decoration: none; }
+  @media (max-width: 600px) {
+    .stall-row { grid-template-columns: 1fr; gap: 6px; }
+    .stall-metrics { text-align: left; flex-direction: row; justify-content: space-between; align-items: center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back-link" href="../">← シミュレーター一覧に戻る</a>
+  <header>
+    <span class="badge">てのひら実験箱｜第3話 再現シミュレーター</span>
+    <h1>たった5人の「サクラ」で1,000人の店選びはどう狂う？</h1>
+    <p class="lead">動画で使ったのと全く同じ計算ルール（8軒の屋台・人気カウント比例選択・開店前サクラ工作・緑の帽子・星評価モデル）を、手元で1回再生・1,000回集計できます。</p>
+    <div class="rules">
+      <div class="rule"><strong>① 8軒の屋台（味 65%〜30%）</strong><span>1番の名店が65%、右へ行くほど5%ずつ下がり、5番は45%の普通の屋台、8番は30%です。</span></div>
+      <div class="rule"><strong>② 青い帽子 vs 緑の帽子</strong><span>青い帽子は看板の数字が大きい店を選びやすく、緑の帽子は看板を見ずに8軒から気分で1軒を選びます。</span></div>
+      <div class="rule"><strong>③ 開店前の紫のサクラ</strong><span>開店前に5番の屋台（45%）の看板へウソの人気カウントを足してから帰ります。</span></div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="t1">第1〜4幕：行列・サクラ・緑の帽子</button>
+    <button class="tab-btn" data-tab="t2">第2幕：8つのパラレル世界</button>
+    <button class="tab-btn" data-tab="t3">第5幕：星の評価＆最初の1件の運</button>
+  </div>
+
+  <!-- タブ1：第1〜4幕 -->
+  <section class="panel active" id="t1">
+    <div class="preset-row">
+      <button class="preset-btn" data-preset="act1">第1幕：看板なし（緑100%）</button>
+      <button class="preset-btn" data-preset="act2">第2幕：看板あり（青だけ）</button>
+      <button class="preset-btn" data-preset="act3">第3幕：サクラ5人投入</button>
+      <button class="preset-btn" data-preset="act4">第4幕：サクラ5人＋緑30%（逆転）</button>
+      <button class="preset-btn" data-preset="act4_50">第4幕：サクラ5人＋緑50%</button>
+    </div>
+
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>紫のサクラ（5番の屋台）<span id="v-shill">5人</span></label>
+        <input type="range" id="r-shill" min="0" max="20" step="1" value="5" />
+      </div>
+      <div class="ctrl">
+        <label>緑の帽子の割合<span id="v-green">0%（10人に0人）</span></label>
+        <input type="range" id="r-green" min="0" max="100" step="10" value="0" />
+      </div>
+      <div class="ctrl">
+        <label>来店するお客さんの人数<span id="v-n">1,000人</span></label>
+        <input type="range" id="r-n" min="200" max="2000" step="100" value="1000" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="action primary" id="btn-play1">▶ 1回ゆっくり再生</button>
+      <button class="action" id="btn-fast1">⚡ 1回すぐ結果</button>
+      <button class="action accent" id="btn-batch1">📊 1,000回まとめて実験</button>
+      <button class="action" id="btn-reset1">リセット</button>
+    </div>
+
+    <div class="status-bar">
+      <span id="st-progress">来店：0 / 1,000人</span>
+      <span id="st-leader">現在の1位：—</span>
+    </div>
+
+    <div class="stalls-list" id="stalls-list"></div>
+
+    <div class="result-box" id="res1">
+      上のプリセットやスライダーを動かして、<strong>「▶ 1回ゆっくり再生」</strong>または<strong>「📊 1,000回まとめて実験」</strong>を押してみてください。
+    </div>
+    <p class="note">※計算式：青い帽子が屋台 i を選ぶ重みは <code>(人気カウント + 1)</code> に比例（全員ゼロのときは均等）。緑の帽子は8軒から完全均等（1/8）で選びます。おいしいと感じたときだけ人気カウントが +1 されます。</p>
+  </section>
+
+  <!-- タブ2：第2幕 8つのパラレル世界 -->
+  <section class="panel" id="t2">
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>実験モード<span id="v-wmode">看板あり（青い帽子だけ）</span></label>
+        <select id="sel-wmode" style="width:100%;padding:8px;border-radius:8px;background:#0b1020;color:#fff;border:1px solid var(--border);font-family:inherit;">
+          <option value="visible">第2幕：看板あり（青い帽子だけ・サクラ0人）</option>
+          <option value="hidden">第1幕：看板なし（全員が気分で選ぶ）</option>
+          <option value="shill5">第3幕：看板あり＋5番へサクラ5人</option>
+          <option value="green30">第4幕：サクラ5人＋緑の帽子30%</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action primary" id="btn-worlds">🌍 8つの世界を同時に動かす</button>
+    </div>
+    <div class="result-box" id="res2">まったく同じ8軒の街を8つ並べて同時に1,000人動かします。</div>
+    <div class="worlds-grid" id="worlds-grid"></div>
+  </section>
+
+  <!-- タブ3：第5幕 星の評価＆最初の1件の運 -->
+  <section class="panel" id="t3">
+    <div class="ctrl-grid">
+      <div class="ctrl">
+        <label>最初の1人目の不運（1番の名店への低評価数）<span id="v-bad">1件（星0%スタート）</span></label>
+        <input type="range" id="r-bad" min="1" max="3" step="1" value="1" />
+      </div>
+      <div class="ctrl">
+        <label>来店するお客さんの人数<span id="v-starn">1,000人</span></label>
+        <input type="range" id="r-starn" min="200" max="2000" step="100" value="1000" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="action primary" id="btn-star1">⚡ 2つの始まり方を1回比較</button>
+      <button class="action accent" id="btn-star1000">📊 1,000回まとめて比較</button>
+    </div>
+    <div class="twin-grid" id="star-twin"></div>
+    <div class="result-box" id="res3">
+      まだ誰も食べていない屋台は「星50%」からスタートし、星が高い屋台ほど選ばれやすい（softmax 温度 8.0）ルールで比べます。
+    </div>
+  </section>
+
+  <footer>
+    YouTube：<a href="https://www.youtube.com/@tenohira_box" target="_blank" rel="noopener noreferrer">てのひら実験箱（@tenohira_box）</a> ／ 第3話「口コミ・行列の罠」再現モデル
+  </footer>
+</div>
+
+<script>
+(() => {
+  // 表示順：1番(65%名店) .. 5番(45%サクラ対象) .. 8番(30%)
+  const STALLS = [
+    { num: 1, qual: 0.65, label: '1番の屋台', tag: '★名店 65%', isBest: true, isShill: false },
+    { num: 2, qual: 0.60, label: '2番の屋台', tag: 'おいしさ 60%', isBest: false, isShill: false },
+    { num: 3, qual: 0.55, label: '3番の屋台', tag: 'おいしさ 55%', isBest: false, isShill: false },
+    { num: 4, qual: 0.50, label: '4番の屋台', tag: 'おいしさ 50%', isBest: false, isShill: false },
+    { num: 5, qual: 0.45, label: '5番の屋台', tag: 'ふつう 45%（サクラ対象）', isBest: false, isShill: true },
+    { num: 6, qual: 0.40, label: '6番の屋台', tag: 'おいしさ 40%', isBest: false, isShill: false },
+    { num: 7, qual: 0.35, label: '7番の屋台', tag: 'おいしさ 35%', isBest: false, isShill: false },
+    { num: 8, qual: 0.30, label: '8番の屋台', tag: 'おいしさ 30%', isBest: false, isShill: false },
+  ];
+  const BEST_I = 0;
+  const SHILL_I = 4;
+
+  function rankScores(scores) {
+    const arr = scores.map((s, i) => ({ i, s, tie: Math.random() }));
+    arr.sort((a, b) => (b.s !== a.s ? b.s - a.s : b.tie - a.tie));
+    const ranks = new Array(scores.length);
+    arr.forEach((x, idx) => { ranks[x.i] = idx + 1; });
+    return { ranks, winner: arr[0].i };
+  }
+
+  function stepMarket(likes, visits, f) {
+    const K = STALLS.length;
+    let chosen = 0;
+    if (Math.random() < f) {
+      chosen = (Math.random() * K) | 0;
+    } else {
+      let sumW = 0;
+      for (let i = 0; i < K; i++) sumW += (likes[i] + 1);
+      let r = Math.random() * sumW;
+      chosen = K - 1;
+      for (let i = 0; i < K; i++) {
+        r -= (likes[i] + 1);
+        if (r <= 0) { chosen = i; break; }
+      }
+    }
+    visits[chosen]++;
+    if (Math.random() < STALLS[chosen].qual) likes[chosen]++;
+    return chosen;
+  }
+
+  function runMarketOnce(N, f, shillCount) {
+    const likes = new Array(STALLS.length).fill(0);
+    const visits = new Array(STALLS.length).fill(0);
+    if (shillCount > 0) likes[SHILL_I] = shillCount;
+    for (let t = 0; t < N; t++) stepMarket(likes, visits, f);
+    const { ranks, winner } = rankScores(likes);
+    return { likes, visits, ranks, winner };
+  }
+
+  function runStarOnce(N, badInit) {
+    const K = STALLS.length;
+    const likes = new Array(K).fill(0);
+    const visits = new Array(K).fill(0);
+    const weights = new Array(K);
+    if (badInit > 0) visits[BEST_I] = badInit;
+    const temp = 8.0;
+    for (let t = 0; t < N; t++) {
+      let sumW = 0;
+      for (let i = 0; i < K; i++) {
+        const rating = visits[i] === 0 ? 0.5 : likes[i] / visits[i];
+        const w = Math.exp(temp * rating);
+        weights[i] = w;
+        sumW += w;
+      }
+      let r = Math.random() * sumW;
+      let chosen = K - 1;
+      for (let i = 0; i < K; i++) {
+        r -= weights[i];
+        if (r <= 0) { chosen = i; break; }
+      }
+      visits[chosen]++;
+      if (Math.random() < STALLS[chosen].qual) likes[chosen]++;
+    }
+    const ratings = visits.map((v, i) => (v > 0 ? likes[i] / v : 0));
+    const { ranks: visitRanks, winner: visitWinner } = rankScores(visits);
+    return { likes, visits, ratings, visitRanks, visitWinner };
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // --- Tab 1 ---
+  const rShill = document.getElementById('r-shill');
+  const rGreen = document.getElementById('r-green');
+  const rN = document.getElementById('r-n');
+  const vShill = document.getElementById('v-shill');
+  const vGreen = document.getElementById('v-green');
+  const vN = document.getElementById('v-n');
+  const stProgress = document.getElementById('st-progress');
+  const stLeader = document.getElementById('st-leader');
+  const stallsList = document.getElementById('stalls-list');
+  const res1 = document.getElementById('res1');
+
+  let animId = null;
+  function stopAnim() {
+    if (animId !== null) { cancelAnimationFrame(animId); animId = null; }
+  }
+
+  function updateLabels1() {
+    const sh = Number(rShill.value);
+    const gr = Number(rGreen.value);
+    const n = Number(rN.value);
+    vShill.textContent = `${sh}人`;
+    vGreen.textContent = `${gr}%（10人に${gr / 10}人）`;
+    vN.textContent = `${n.toLocaleString()}人`;
+  }
+  [rShill, rGreen, rN].forEach((el) => el.addEventListener('input', () => { stopAnim(); updateLabels1(); }));
+
+  function renderStalls(likes, visits, step, N, shillCount, finished = false) {
+    const maxL = Math.max(20, ...likes);
+    const { ranks, winner } = rankScores(likes);
+    stProgress.textContent = `来店：${step.toLocaleString()} / ${N.toLocaleString()}人`;
+    const wStall = STALLS[winner];
+    stLeader.textContent = step > 0 || shillCount > 0
+      ? `${finished ? '最終1位' : '現在の1位'}：${wStall.label}（味${Math.round(wStall.qual * 100)}%・看板 ${likes[winner]}）`
+      : '現在の1位：—';
+
+    stallsList.innerHTML = STALLS.map((s, i) => {
+      const pctW = Math.min(100, (likes[i] / maxL) * 100).toFixed(1);
+      const cls = ['stall-row', s.isBest ? 'best' : '', s.isShill ? 'shill' : '', (finished && winner === i) ? 'winner' : ''].join(' ');
+      const tagCls = s.isBest ? 'tag-best' : (s.isShill ? 'tag-shill' : '');
+      const rankBadge = step > 0
+        ? `<span class="rank-pill ${ranks[i] === 1 ? 'r1' : ''}">${ranks[i] === 1 ? '👑1位' : ranks[i] + '位'}</span>`
+        : ((s.isShill && shillCount > 0) ? `<span class="rank-pill r1">初期+${shillCount}</span>` : '');
+      const shNote = (s.isShill && shillCount > 0) ? `（サクラ+${shillCount}）` : '';
+      return `
+        <div class="${cls}">
+          <div class="stall-name">
+            <div>${s.label} ${rankBadge}</div>
+            <div class="stall-sub ${tagCls}">${s.tag}</div>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pctW}%"></div></div>
+          <div class="stall-metrics">
+            <div>看板 ${likes[i]}</div>
+            <div class="stall-sub">来店 ${visits[i]}人${shNote}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function resetTab1() {
+    stopAnim();
+    const sh = Number(rShill.value);
+    const n = Number(rN.value);
+    const likes = new Array(8).fill(0);
+    const visits = new Array(8).fill(0);
+    if (sh > 0) likes[SHILL_I] = sh;
+    renderStalls(likes, visits, 0, n, sh, false);
+  }
+
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stopAnim();
+      const p = btn.dataset.preset;
+      if (p === 'act1') { rShill.value = 0; rGreen.value = 100; rN.value = 1000; }
+      else if (p === 'act2') { rShill.value = 0; rGreen.value = 0; rN.value = 1000; }
+      else if (p === 'act3') { rShill.value = 5; rGreen.value = 0; rN.value = 1000; }
+      else if (p === 'act4') { rShill.value = 5; rGreen.value = 30; rN.value = 1000; }
+      else if (p === 'act4_50') { rShill.value = 5; rGreen.value = 50; rN.value = 1000; }
+      updateLabels1();
+      resetTab1();
+    });
+  });
+
+  document.getElementById('btn-play1').addEventListener('click', () => {
+    stopAnim();
+    const sh = Number(rShill.value);
+    const f = Number(rGreen.value) / 100;
+    const N = Number(rN.value);
+    const likes = new Array(8).fill(0);
+    const visits = new Array(8).fill(0);
+    if (sh > 0) likes[SHILL_I] = sh;
+    let step = 0;
+    const perFrame = Math.max(8, Math.ceil(N / 90));
+    function tick() {
+      const end = Math.min(N, step + perFrame);
+      for (; step < end; step++) stepMarket(likes, visits, f);
+      const done = step >= N;
+      renderStalls(likes, visits, step, N, sh, done);
+      if (!done) {
+        animId = requestAnimationFrame(tick);
+      } else {
+        animId = null;
+        const { ranks, winner } = rankScores(likes);
+        res1.innerHTML = `
+          <div>1回テスト完了（サクラ <strong>${sh}人</strong> ／ 緑の帽子 <strong>${Math.round(f * 100)}%</strong> ／ 来店 <strong>${N.toLocaleString()}人</strong>）</div>
+          <div>今回の1位：<strong>${STALLS[winner].label}（おいしさ${Math.round(STALLS[winner].qual * 100)}%）</strong> ／ 1番の名店は <strong>${ranks[BEST_I]}位</strong>、5番サクラ店は <strong>${ranks[SHILL_I]}位</strong> でした。</div>
+        `;
+      }
+    }
+    tick();
+  });
+
+  document.getElementById('btn-fast1').addEventListener('click', () => {
+    stopAnim();
+    const sh = Number(rShill.value);
+    const f = Number(rGreen.value) / 100;
+    const N = Number(rN.value);
+    const r = runMarketOnce(N, f, sh);
+    renderStalls(r.likes, r.visits, N, N, sh, true);
+    res1.innerHTML = `
+      <div>1回テスト完了（サクラ <strong>${sh}人</strong> ／ 緑の帽子 <strong>${Math.round(f * 100)}%</strong> ／ 来店 <strong>${N.toLocaleString()}人</strong>）</div>
+      <div>今回の1位：<strong>${STALLS[r.winner].label}（おいしさ${Math.round(STALLS[r.winner].qual * 100)}%）</strong> ／ 1番の名店は <strong>${r.ranks[BEST_I]}位</strong>、5番サクラ店は <strong>${r.ranks[SHILL_I]}位</strong> でした。</div>
+    `;
+  });
+
+  document.getElementById('btn-batch1').addEventListener('click', () => {
+    stopAnim();
+    const sh = Number(rShill.value);
+    const f = Number(rGreen.value) / 100;
+    const N = Number(rN.value);
+    const TRIALS = 1000;
+    let best1 = 0, bestLast = 0, shill1 = 0, shillTop3 = 0;
+    let lastRes = null;
+    for (let k = 0; k < TRIALS; k++) {
+      const r = runMarketOnce(N, f, sh);
+      if (r.ranks[BEST_I] === 1) best1++;
+      if (r.ranks[BEST_I] === 8) bestLast++;
+      if (r.ranks[SHILL_I] === 1) shill1++;
+      if (r.ranks[SHILL_I] <= 3) shillTop3++;
+      lastRes = r;
+    }
+    renderStalls(lastRes.likes, lastRes.visits, N, N, sh, true);
+    res1.innerHTML = `
+      <div><strong>1,000回まとめて実験の結果</strong>（サクラ ${sh}人 ／ 緑の帽子 ${Math.round(f * 100)}% ／ 来店 ${N.toLocaleString()}人）</div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-label">1番の名店(65%)が1位</div><div class="k-val" style="color:var(--gold)">${best1}回</div><div class="k-sub">${(best1 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">5番サクラ店(45%)が1位</div><div class="k-val" style="color:var(--purple)">${shill1}回</div><div class="k-sub">${(shill1 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">5番サクラ店トップ3入り</div><div class="k-val" style="color:var(--blue)">${shillTop3}回</div><div class="k-sub">${(shillTop3 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">1番の名店が最下位(8位)</div><div class="k-val" style="color:var(--red)">${bestLast}回</div><div class="k-sub">${(bestLast / 10).toFixed(1)}%</div></div>
+      </div>
+    `;
+  });
+
+  document.getElementById('btn-reset1').addEventListener('click', resetTab1);
+
+  // --- Tab 2: 8 Parallel Worlds ---
+  const selWmode = document.getElementById('sel-wmode');
+  const vWmode = document.getElementById('v-wmode');
+  const worldsGrid = document.getElementById('worlds-grid');
+  const res2 = document.getElementById('res2');
+
+  function run8Worlds() {
+    const mode = selWmode.value;
+    vWmode.textContent = selWmode.options[selWmode.selectedIndex].text;
+    let f = 0, sh = 0;
+    if (mode === 'hidden') { f = 1.0; sh = 0; }
+    else if (mode === 'visible') { f = 0.0; sh = 0; }
+    else if (mode === 'shill5') { f = 0.0; sh = 5; }
+    else if (mode === 'green30') { f = 0.3; sh = 5; }
+
+    const worlds = [];
+    let bestWins = 0, shillWins = 0;
+    for (let w = 0; w < 8; w++) {
+      const r = runMarketOnce(1000, f, sh);
+      if (r.winner === BEST_I) bestWins++;
+      if (r.winner === SHILL_I) shillWins++;
+      worlds.push(r);
+    }
+    res2.innerHTML = `同じ条件の8世界を同時に動かした結果：<strong>1番の名店(65%)が1位になったのは ${bestWins}/8世界</strong>${sh > 0 ? ` ／ <strong>5番サクラ店(45%)が1位は ${shillWins}/8世界</strong>` : ''} でした。`;
+    worldsGrid.innerHTML = worlds.map((r, idx) => {
+      const maxL = Math.max(10, ...r.likes);
+      const wStall = STALLS[r.winner];
+      const cardCls = r.winner === BEST_I ? 'best-won' : (r.winner === SHILL_I ? 'shill-won' : '');
+      const bars = STALLS.map((s, i) => {
+        const wPct = ((r.likes[i] / maxL) * 100).toFixed(1);
+        const fCls = s.isBest ? 'best' : (s.isShill ? 'shill' : '');
+        return `<div class="mini-row"><span>${s.num}番</span><div class="mini-track"><div class="mini-fill ${fCls}" style="width:${wPct}%"></div></div><span style="text-align:right">${r.likes[i]}</span></div>`;
+      }).join('');
+      return `
+        <div class="world-card ${cardCls}">
+          <div class="world-head">
+            <span>世界 ${idx + 1}</span>
+            <span style="color:${r.winner === BEST_I ? 'var(--gold)' : (r.winner === SHILL_I ? 'var(--purple)' : '#7dd3fc')}">👑 ${wStall.num}番 (${Math.round(wStall.qual * 100)}%)</span>
+          </div>
+          <div class="mini-bars">${bars}</div>
+        </div>
+      `;
+    }).join('');
+  }
+  selWmode.addEventListener('change', run8Worlds);
+  document.getElementById('btn-worlds').addEventListener('click', run8Worlds);
+
+  // --- Tab 3: Star Rating ---
+  const rBad = document.getElementById('r-bad');
+  const rStarN = document.getElementById('r-starn');
+  const vBad = document.getElementById('v-bad');
+  const vStarN = document.getElementById('v-starn');
+  const starTwin = document.getElementById('star-twin');
+  const res3 = document.getElementById('res3');
+
+  function updateStarLabels() {
+    vBad.textContent = `${rBad.value}件（星0%スタート）`;
+    vStarN.textContent = `${Number(rStarN.value).toLocaleString()}人`;
+  }
+  [rBad, rStarN].forEach((el) => el.addEventListener('input', updateStarLabels));
+
+  function renderStarPair(clean, bad, badInit) {
+    const renderOne = (title, r, accent) => {
+      const maxV = Math.max(10, ...r.visits);
+      const rows = STALLS.map((s, i) => {
+        const wPct = ((r.visits[i] / maxV) * 100).toFixed(1);
+        const starPct = Math.round(r.ratings[i] * 100);
+        const fCls = s.isBest ? 'best' : '';
+        return `<div class="mini-row" style="grid-template-columns:44px 1fr 86px;"><span>${s.num}番</span><div class="mini-track"><div class="mini-fill ${fCls}" style="width:${wPct}%"></div></div><span style="text-align:right">${r.visits[i]}人 (★${starPct}%)</span></div>`;
+      }).join('');
+      return `
+        <div class="twin-box">
+          <h3 style="color:${accent}">${title}</h3>
+          <div style="font-size:13px;margin-bottom:8px;">1番の名店：来店 <strong>${r.visits[BEST_I]}人</strong>（客数 <strong>${r.visitRanks[BEST_I]}位</strong>・最終★${Math.round(r.ratings[BEST_I] * 100)}%）</div>
+          <div class="mini-bars">${rows}</div>
+        </div>
+      `;
+    };
+    starTwin.innerHTML =
+      renderOne('① 普通のスタート（全店★50%開始）', clean, 'var(--gold)') +
+      renderOne(`② 最初${badInit}件が低評価（名店のみ★0%開始）`, bad, 'var(--red)');
+  }
+
+  document.getElementById('btn-star1').addEventListener('click', () => {
+    const N = Number(rStarN.value);
+    const badInit = Number(rBad.value);
+    const c = runStarOnce(N, 0);
+    const b = runStarOnce(N, badInit);
+    renderStarPair(c, b, badInit);
+    res3.innerHTML = `1回比較の結果：普通のスタートでは名店へ <strong>${c.visits[BEST_I]}人（${c.visitRanks[BEST_I]}位）</strong>、最初${badInit}件が低評価だと <strong>${b.visits[BEST_I]}人（${b.visitRanks[BEST_I]}位）</strong> でした。`;
+  });
+
+  document.getElementById('btn-star1000').addEventListener('click', () => {
+    const N = Number(rStarN.value);
+    const badInit = Number(rBad.value);
+    let c1 = 0, c6 = 0, b1 = 0, b6 = 0;
+    let lastC = null, lastB = null;
+    for (let k = 0; k < 1000; k++) {
+      const c = runStarOnce(N, 0);
+      const b = runStarOnce(N, badInit);
+      if (c.visitRanks[BEST_I] === 1) c1++;
+      if (c.visitRanks[BEST_I] >= 6) c6++;
+      if (b.visitRanks[BEST_I] === 1) b1++;
+      if (b.visitRanks[BEST_I] >= 6) b6++;
+      lastC = c; lastB = b;
+    }
+    renderStarPair(lastC, lastB, badInit);
+    res3.innerHTML = `
+      <div><strong>1,000回比較の結果</strong>（来店 ${N.toLocaleString()}人 ／ 低評価スタート ${badInit}件）</div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-label">普通スタート：名店が客数1位</div><div class="k-val" style="color:var(--gold)">${c1}回</div><div class="k-sub">${(c1 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">低評価スタート：名店が客数1位</div><div class="k-val" style="color:var(--red)">${b1}回</div><div class="k-sub">${(b1 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">普通スタート：名店6位以下</div><div class="k-val" style="color:var(--blue)">${c6}回</div><div class="k-sub">${(c6 / 10).toFixed(1)}%</div></div>
+        <div class="kpi"><div class="k-label">低評価スタート：名店6位以下</div><div class="k-val" style="color:var(--purple)">${b6}回</div><div class="k-sub">${(b6 / 10).toFixed(1)}%</div></div>
+      </div>
+    `;
+  });
+
+  // Init
+  updateLabels1();
+  resetTab1();
+  run8Worlds();
+  updateStarLabels();
+  const initC = runStarOnce(1000, 0), initB = runStarOnce(1000, 1);
+  renderStarPair(initC, initB, 1);
+})();
+</script>
+</body>
+</html>
